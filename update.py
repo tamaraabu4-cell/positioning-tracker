@@ -80,16 +80,46 @@ def add_gauge(history):
 
 
 def get_prices():
-    """Daily closes for the last 3 years. Returns None if Yahoo fails, so the CFTC part still saves."""
+    """Daily closes for the last 3 years, one column per ticker.
+
+    Downloads one ticker at a time (threads=False): yfinance's parallel download
+    can fail with "database is locked", which left EUR/USD empty on 2 and 5 Dec 2026.
+    A ticker that still fails is tried once more on its own. Any ticker that never
+    arrives is simply missing, and the rest of the update carries on without it.
+    Returns None if nothing at all came back, so the CFTC part still saves.
+    """
     tickers = [m[3] for m in MARKETS.values()]
-    try:
-        prices = yf.download(tickers, period="3y", auto_adjust=True, progress=False)["Close"]
-        if prices.empty:
-            raise RuntimeError("empty price download")
-        return prices
-    except Exception as error:
-        print(f"WARNING: prices unavailable ({error}) - saving positioning without P&L and sizes")
+
+    def fetch(names):
+        try:
+            data = yf.download(names, period="3y", auto_adjust=True, progress=False, threads=False)["Close"]
+            if isinstance(data, pd.Series):
+                data = data.to_frame(names if isinstance(names, str) else names[0])
+            return data
+        except Exception as error:
+            print(f"WARNING: price download failed for {names} ({error})")
+            return pd.DataFrame()
+
+    prices = fetch(tickers)
+    missing = [t for t in tickers if t not in prices or prices[t].dropna().empty]
+    for t in missing:
+        retry = fetch([t])
+        if t in retry and not retry[t].dropna().empty:
+            prices = prices.join(retry[[t]], how="outer") if t not in prices else prices.assign(**{t: retry[t]})
+    still_missing = [t for t in tickers if t not in prices or prices[t].dropna().empty]
+    if still_missing:
+        print(f"WARNING: no prices for {still_missing} - their P&L and sizes are left empty this week")
+    if prices.empty or len(still_missing) == len(tickers):
+        print("WARNING: prices unavailable - saving positioning without P&L and sizes")
         return None
+    return prices
+
+
+def price_series(prices, ticker):
+    """One ticker's closes without gaps, or an empty series if it didn't download."""
+    if prices is None or ticker not in prices:
+        return pd.Series(dtype=float)
+    return prices[ticker].dropna()
 
 
 def open_signals(history, prices):
@@ -122,8 +152,8 @@ def open_signals(history, prices):
             "pnl_pct": None,
         }
 
-        if prices is not None:
-            s = prices[ticker].dropna()
+        s = price_series(prices, ticker)
+        if not s.empty:
             entry, now = s.asof(entry_day), s.iloc[-1]
             move = (entry / now - 1) if r["market"] == "yen" else (now / entry - 1)  # yen: up = yen stronger
             signal.update({
@@ -138,19 +168,20 @@ def open_signals(history, prices):
 
 def position_sizes(prices):
     """Size so a typical 8-week move makes or loses RISK of the account in every market."""
-    if prices is None:
-        return {}
-    weekly = prices.resample("W-FRI").last()
-    gbpusd = prices["GBPUSD=X"].dropna().iloc[-1]
+    gbp = price_series(prices, "GBPUSD=X")
+    if gbp.empty:
+        return {}  # sizes are in pounds, so they need GBP/USD
+    gbpusd = gbp.iloc[-1]
 
     sizes = {}
     for name, (_, _, _, ticker, instrument, traded) in MARKETS.items():
-        if not traded:
+        s = price_series(prices, ticker)
+        if not traded or s.empty:
             continue
-        move = weekly[ticker].pct_change(HOLD_WEEKS, fill_method=None).std()
+        move = s.resample("W-FRI").last().pct_change(HOLD_WEEKS, fill_method=None).std()
         size_gbp = ACCOUNT_GBP * RISK / move
         size_usd = size_gbp * gbpusd
-        price = prices[ticker].dropna().iloc[-1]
+        price = s.iloc[-1]
         units = {
             "euro": size_usd / price,   # euros
             "pound": size_gbp,          # pounds
