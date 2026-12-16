@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-12 23:11",
+  "updated_utc": "2026-12-16 02:56",
   "report_date": "2026-12-08",
   "rule": "Rule v1: ride the crowd at extremes (gauge >90 or <10), hold 8 weeks",
   "markets": [
@@ -69,32 +69,32 @@
     "gold": {
       "instrument": "XAU/USD",
       "typical_8w_move_pct": 8.3,
-      "size_gbp": 1202,
+      "size_gbp": 1199,
       "oanda_units": 0.4
     },
     "crude": {
       "instrument": "WTI",
-      "typical_8w_move_pct": 16.6,
-      "size_gbp": 601,
-      "oanda_units": 10.1
+      "typical_8w_move_pct": 16.7,
+      "size_gbp": 598,
+      "oanda_units": 10.0
     },
     "euro": {
       "instrument": "EUR/USD",
       "typical_8w_move_pct": 2.7,
-      "size_gbp": 3749,
-      "oanda_units": 4500.2
+      "size_gbp": 3724,
+      "oanda_units": 4444.3
     },
     "yen": {
       "instrument": "USD/JPY",
       "typical_8w_move_pct": 3.5,
-      "size_gbp": 2864,
-      "oanda_units": 3700.2
+      "size_gbp": 2873,
+      "oanda_units": 3684.7
     },
     "pound": {
       "instrument": "GBP/USD",
       "typical_8w_move_pct": 2.3,
-      "size_gbp": 4323,
-      "oanda_units": 4323.1
+      "size_gbp": 4298,
+      "oanda_units": 4298.3
     }
   },
   "history": {
