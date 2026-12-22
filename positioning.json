@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-19 13:19",
+  "updated_utc": "2026-12-22 14:59",
   "report_date": "2026-12-16",
   "rule": "Rule v1: ride the crowd at extremes (gauge >90 or <10), hold 8 weeks",
   "markets": [
@@ -75,40 +75,40 @@
       "exit_date": "2027-02-11",
       "new_this_week": false,
       "entry_price": 1.27605,
-      "latest_price": 1.2772,
-      "pnl_pct": -0.09
+      "latest_price": 1.27975,
+      "pnl_pct": -0.29
     }
   ],
   "sizes": {
     "gold": {
       "instrument": "XAU/USD",
       "typical_8w_move_pct": 8.4,
-      "size_gbp": 1195,
+      "size_gbp": 1192,
       "oanda_units": 0.4
     },
     "crude": {
       "instrument": "WTI",
-      "typical_8w_move_pct": 16.7,
-      "size_gbp": 598,
-      "oanda_units": 9.4
+      "typical_8w_move_pct": 16.8,
+      "size_gbp": 596,
+      "oanda_units": 9.1
     },
     "euro": {
       "instrument": "EUR/USD",
       "typical_8w_move_pct": 2.7,
-      "size_gbp": 3697,
-      "oanda_units": 4426.1
+      "size_gbp": 3703,
+      "oanda_units": 4424.2
     },
     "yen": {
       "instrument": "USD/JPY",
       "typical_8w_move_pct": 3.5,
-      "size_gbp": 2874,
-      "oanda_units": 3670.6
+      "size_gbp": 2881,
+      "oanda_units": 3686.9
     },
     "pound": {
       "instrument": "GBP/USD",
       "typical_8w_move_pct": 2.4,
-      "size_gbp": 4248,
-      "oanda_units": 4248.2
+      "size_gbp": 4253,
+      "oanda_units": 4252.7
     }
   },
   "history": {
