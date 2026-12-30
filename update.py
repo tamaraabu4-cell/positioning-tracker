@@ -1,6 +1,9 @@
 """Weekly update: CFTC positioning -> crowding gauges -> Rule v1 signals -> positioning.json
 
 Runs every Saturday on GitHub Actions (and on Tuesdays, to catch reports delayed by US holidays).
+
+Since 16 Dec 2026 the CFTC publishes twice a week (Monday's positions on Wednesday, Wednesday's on
+Friday). Rule v1 was tested on one report a week, so only the last report of each week is used.
 """
 import json
 from datetime import datetime, timezone
@@ -27,6 +30,7 @@ MARKETS = {
 START = "2010-01-01"
 WINDOW = 156        # 3 years of weekly reports for the gauge
 HOLD_WEEKS = 8      # Rule v1 holding period
+TWICE_WEEKLY_FROM = pd.Timestamp("2026-12-14")  # first Monday report under the CFTC's new schedule
 ACCOUNT_GBP = 10_000
 RISK = 0.01         # a typical 8-week move should make or lose 1% of the account
 
@@ -58,6 +62,19 @@ def fetch_positions():
     history = pd.concat(tables, ignore_index=True)
     history["net"] = history["long"] - history["short"]
     return history.sort_values(["market", "date"]).reset_index(drop=True)
+
+
+def keep_weekly(history):
+    """Keep only the last report of each Monday-Sunday week, so one row is always one week."""
+    week = history["date"].dt.to_period("W-SUN")
+    return (history.sort_values(["market", "date"])
+            .groupby(["market", week]).tail(1)
+            .reset_index(drop=True))
+
+
+def is_provisional(latest):
+    """True if the newest week only has its Monday report, so Wednesday's may still replace it."""
+    return bool(latest >= TWICE_WEEKLY_FROM and latest.weekday() < 2)
 
 
 def add_gauge(history):
@@ -126,6 +143,8 @@ def open_signals(history, prices):
     """Rule v1 trades still inside their 8-week hold, with running P&L if prices are available."""
     latest = history["date"].max()
     starts = history[history["episode_start"] & (history["date"] > latest - pd.Timedelta(weeks=HOLD_WEEKS))]
+    if is_provisional(latest):
+        starts = starts[starts["date"] < latest]  # no new trade until the week's reading is final
 
     signals = []
     for _, r in starts.iterrows():
@@ -134,7 +153,7 @@ def open_signals(history, prices):
             continue
 
         side = 1 if r["zone"] == "max long" else -1
-        entry_day = r["date"] + pd.Timedelta(days=3)  # report comes out on Friday
+        entry_day = r["date"] + pd.Timedelta(days=4 - r["date"].weekday())  # the Friday of that week
         # USD/JPY is the dollar priced in yen, so the order side flips for yen
         order_side = side * (-1 if r["market"] == "yen" else 1)
 
@@ -199,7 +218,7 @@ def position_sizes(prices):
 
 
 def main():
-    history = add_gauge(fetch_positions())
+    history = add_gauge(keep_weekly(fetch_positions()))
     prices = get_prices()
     latest = history["date"].max()
 
@@ -228,6 +247,7 @@ def main():
     output = {
         "updated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
         "report_date": latest.date().isoformat(),
+        "provisional": is_provisional(latest),
         "rule": "Rule v1: ride the crowd at extremes (gauge >90 or <10), hold 8 weeks",
         "markets": markets,
         "open_signals": open_signals(history, prices),
@@ -243,7 +263,8 @@ def main():
     saved.to_csv("history.csv", index=False)
 
     # Summary for the Actions log
-    print(f"Report date {output['report_date']}")
+    note = " (Monday report only: no new signals until the week is final)" if output["provisional"] else ""
+    print(f"Report date {output['report_date']}{note}")
     for m in markets:
         print(f"  {m['market']:<6} net {m['net']:>12,}  change {m['change']:>10,}  gauge {m['gauge']:>3}  {m['zone']}")
     for s in output["open_signals"]:
